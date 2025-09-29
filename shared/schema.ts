@@ -25,15 +25,45 @@ export const sessions = pgTable(
   (table) => [index("IDX_session_expire").on(table.expire)],
 );
 
-// User storage table for Replit Auth
+// User storage table for Replit Auth - Enhanced with government employee fields
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   email: varchar("email").unique(),
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
+  middleName: varchar("middle_name"),
   profileImageUrl: varchar("profile_image_url"),
   role: varchar("role").notNull().default("user"),
   organizationId: varchar("organization_id"),
+  
+  // Enhanced user details
+  employeeId: varchar("employee_id").unique(),
+  department: varchar("department"),
+  division: varchar("division"),
+  position: varchar("position"),
+  phoneNumber: varchar("phone_number"),
+  mobileNumber: varchar("mobile_number"),
+  officeLocation: varchar("office_location"),
+  supervisorId: varchar("supervisor_id"),
+  
+  // Authentication & Security
+  isActive: boolean("is_active").default(true),
+  isVerified: boolean("is_verified").default(false),
+  verifiedAt: timestamp("verified_at"),
+  lastLoginAt: timestamp("last_login_at"),
+  passwordResetToken: varchar("password_reset_token"),
+  passwordResetExpiry: timestamp("password_reset_expiry"),
+  twoFactorEnabled: boolean("two_factor_enabled").default(false),
+  twoFactorSecret: varchar("two_factor_secret"),
+  
+  // Permissions & Access
+  permissions: jsonb("permissions").default('[]'),
+  accessLevel: varchar("access_level"), // read, write, admin, super-admin
+  canApprovePayments: boolean("can_approve_payments").default(false),
+  approvalLimit: decimal("approval_limit", { precision: 15, scale: 2 }),
+  
+  // Metadata
+  metadata: jsonb("metadata"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -42,9 +72,51 @@ export const organizations = pgTable("organizations", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: varchar("name").notNull(),
   type: varchar("type").notNull(), // municipality, county, state, federal
+  
+  // Contact Information
   address: text("address"),
+  addressLine2: varchar("address_line2"),
+  city: varchar("city"),
+  state: varchar("state"),
+  zipCode: varchar("zip_code"),
+  county: varchar("county"),
+  country: varchar("country").default('USA'),
   phone: varchar("phone"),
+  fax: varchar("fax"),
   email: varchar("email"),
+  website: varchar("website"),
+  
+  // Government Identifiers
+  taxId: varchar("tax_id").unique(), // EIN/Tax ID
+  dunsNumber: varchar("duns_number"), // DUNS Number for federal contracts
+  cageCode: varchar("cage_code"), // Commercial and Government Entity code
+  stateRegistrationNumber: varchar("state_registration_number"),
+  
+  // Financial Information
+  fiscalYearStart: integer("fiscal_year_start_month").default(1), // Month number
+  annualBudget: decimal("annual_budget", { precision: 15, scale: 2 }),
+  budgetApprovalDate: timestamp("budget_approval_date"),
+  creditRating: varchar("credit_rating"),
+  bondRating: varchar("bond_rating"),
+  
+  // Administrative Details
+  populationServed: integer("population_served"),
+  employeeCount: integer("employee_count"),
+  timezone: varchar("timezone").default('America/New_York'),
+  primaryContactName: varchar("primary_contact_name"),
+  primaryContactEmail: varchar("primary_contact_email"),
+  primaryContactPhone: varchar("primary_contact_phone"),
+  
+  // Compliance & Certification
+  isGasb: boolean("is_gasb_compliant").default(false), // Government Accounting Standards Board
+  isSingleAudit: boolean("is_single_audit_required").default(false),
+  lastAuditDate: timestamp("last_audit_date"),
+  auditFirm: varchar("audit_firm"),
+  
+  // Metadata
+  logo: varchar("logo_url"),
+  isActive: boolean("is_active").default(true),
+  metadata: jsonb("metadata"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -59,27 +131,129 @@ export const walletTypeEnum = pgEnum("wallet_type", ["checking", "savings", "pay
 
 export const budgets = pgTable("budgets", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  budgetNumber: varchar("budget_number").unique(), // Auto-generated
   name: varchar("name").notNull(),
   description: text("description"),
-  organizationId: varchar("organization_id").notNull(),
+  
+  // Budget Type & Period
+  budgetType: varchar("budget_type"), // operating, capital, grant, project
   fiscalYear: integer("fiscal_year").notNull(),
+  fiscalQuarter: integer("fiscal_quarter"),
+  fiscalPeriod: varchar("fiscal_period"), // annual, quarterly, monthly
+  
+  // Amounts
   totalAmount: decimal("total_amount", { precision: 15, scale: 2 }).notNull(),
   allocatedAmount: decimal("allocated_amount", { precision: 15, scale: 2 }).default("0"),
+  committedAmount: decimal("committed_amount", { precision: 15, scale: 2 }).default("0"),
+  encumberedAmount: decimal("encumbered_amount", { precision: 15, scale: 2 }).default("0"),
   spentAmount: decimal("spent_amount", { precision: 15, scale: 2 }).default("0"),
-  status: budgetStatusEnum("status").default("draft"),
+  remainingAmount: decimal("remaining_amount", { precision: 15, scale: 2 }),
+  
+  // Budget Adjustments
+  originalAmount: decimal("original_amount", { precision: 15, scale: 2 }),
+  adjustments: decimal("adjustments", { precision: 15, scale: 2 }).default("0"),
+  transfers: decimal("transfers", { precision: 15, scale: 2 }).default("0"),
+  
+  // Revenue Projections
+  projectedRevenue: decimal("projected_revenue", { precision: 15, scale: 2 }),
+  actualRevenue: decimal("actual_revenue", { precision: 15, scale: 2 }).default("0"),
+  
+  // Dates
   startDate: timestamp("start_date").notNull(),
   endDate: timestamp("end_date").notNull(),
+  approvalDate: timestamp("approval_date"),
+  effectiveDate: timestamp("effective_date"),
+  expirationDate: timestamp("expiration_date"),
+  
+  // Status & Approval
+  status: budgetStatusEnum("status").default("draft"),
+  approvalStatus: varchar("approval_status"), // pending, approved, rejected
+  approvedBy: varchar("approved_by"),
+  approvalNotes: text("approval_notes"),
+  
+  // Hierarchy
+  parentBudgetId: varchar("parent_budget_id"), // For sub-budgets
+  departmentId: varchar("department_id"),
+  fundCode: varchar("fund_code"),
+  programCode: varchar("program_code"),
+  
+  // Controls & Limits
+  overspendAllowed: boolean("overspend_allowed").default(false),
+  overspendLimit: decimal("overspend_limit", { precision: 15, scale: 2 }),
+  alertThreshold: decimal("alert_threshold", { precision: 5, scale: 2 }).default("80"), // Percentage
+  freezeDate: timestamp("freeze_date"),
+  isFrozen: boolean("is_frozen").default(false),
+  
+  // Reporting
+  reportingFrequency: varchar("reporting_frequency"), // monthly, quarterly, annual
+  lastReportDate: timestamp("last_report_date"),
+  nextReportDue: timestamp("next_report_due"),
+  
+  // Compliance
+  gasbCompliant: boolean("gasb_compliant").default(true),
+  auditRequired: boolean("audit_required").default(false),
+  lastAuditDate: timestamp("last_audit_date"),
+  
+  // Metadata
+  organizationId: varchar("organization_id").notNull(),
   createdBy: varchar("created_by").notNull(),
+  notes: text("notes"),
+  tags: text("tags").array().default([]),
+  metadata: jsonb("metadata"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export const budgetCategories = pgTable("budget_categories", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  categoryCode: varchar("category_code").unique(),
   name: varchar("name").notNull(),
+  description: text("description"),
+  
+  // Hierarchy
   budgetId: varchar("budget_id").notNull(),
+  parentCategoryId: varchar("parent_category_id"),
+  level: integer("level").default(1),
+  sortOrder: integer("sort_order"),
+  
+  // Amounts
   allocatedAmount: decimal("allocated_amount", { precision: 15, scale: 2 }).notNull(),
+  committedAmount: decimal("committed_amount", { precision: 15, scale: 2 }).default("0"),
+  encumberedAmount: decimal("encumbered_amount", { precision: 15, scale: 2 }).default("0"),
   spentAmount: decimal("spent_amount", { precision: 15, scale: 2 }).default("0"),
+  remainingAmount: decimal("remaining_amount", { precision: 15, scale: 2 }),
+  
+  // Quarterly/Monthly Allocations
+  q1Allocation: decimal("q1_allocation", { precision: 15, scale: 2 }),
+  q2Allocation: decimal("q2_allocation", { precision: 15, scale: 2 }),
+  q3Allocation: decimal("q3_allocation", { precision: 15, scale: 2 }),
+  q4Allocation: decimal("q4_allocation", { precision: 15, scale: 2 }),
+  monthlyAllocations: jsonb("monthly_allocations"), // Array of 12 monthly amounts
+  
+  // Account Codes
+  glAccountCode: varchar("gl_account_code"), // General Ledger
+  fundCode: varchar("fund_code"),
+  departmentCode: varchar("department_code"),
+  programCode: varchar("program_code"),
+  projectCode: varchar("project_code"),
+  objectCode: varchar("object_code"), // Expense classification
+  
+  // Controls
+  isActive: boolean("is_active").default(true),
+  requiresApproval: boolean("requires_approval").default(false),
+  approvalThreshold: decimal("approval_threshold", { precision: 15, scale: 2 }),
+  allowOverspend: boolean("allow_overspend").default(false),
+  overspendLimit: decimal("overspend_limit", { precision: 15, scale: 2 }),
+  
+  // Tracking
+  lastActivityDate: timestamp("last_activity_date"),
+  transactionCount: integer("transaction_count").default(0),
+  
+  // Metadata
+  owner: varchar("owner"), // Responsible person/department
+  notes: text("notes"),
+  tags: text("tags").array().default([]),
+  metadata: jsonb("metadata"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -87,47 +261,248 @@ export const budgetCategories = pgTable("budget_categories", {
 export const vendors = pgTable("vendors", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: varchar("name").notNull(),
+  legalName: varchar("legal_name"),
+  dbaName: varchar("dba_name"), // Doing Business As
+  
+  // Contact Information
   email: varchar("email"),
   phone: varchar("phone"),
+  fax: varchar("fax"),
+  website: varchar("website"),
   address: text("address"),
+  addressLine2: varchar("address_line2"),
+  city: varchar("city"),
+  state: varchar("state"),
+  zipCode: varchar("zip_code"),
+  country: varchar("country").default('USA'),
+  
+  // Business Identifiers
   taxId: varchar("tax_id"),
-  businessType: varchar("business_type"),
+  dunsNumber: varchar("duns_number"),
+  samNumber: varchar("sam_number"), // System for Award Management
+  cageCode: varchar("cage_code"),
+  stateVendorNumber: varchar("state_vendor_number"),
+  
+  // Business Details
+  businessType: varchar("business_type"), // corporation, llc, partnership, sole-proprietor
+  businessClassification: text("business_classification").array(), // small, minority, woman-owned, veteran-owned, disabled
+  naicsCode: text("naics_codes").array(), // North American Industry Classification
+  commodityCodes: text("commodity_codes").array(),
+  incorporationDate: timestamp("incorporation_date"),
+  incorporationState: varchar("incorporation_state"),
+  
+  // Banking Information
+  bankName: varchar("bank_name"),
+  bankAccountNumber: varchar("bank_account_number"), // Encrypted
+  bankRoutingNumber: varchar("bank_routing_number"),
+  bankAccountType: varchar("bank_account_type"), // checking, savings
+  paymentMethod: varchar("preferred_payment_method"), // ach, wire, check
+  
+  // Contacts
+  primaryContactName: varchar("primary_contact_name"),
+  primaryContactEmail: varchar("primary_contact_email"),
+  primaryContactPhone: varchar("primary_contact_phone"),
+  accountingContactName: varchar("accounting_contact_name"),
+  accountingContactEmail: varchar("accounting_contact_email"),
+  accountingContactPhone: varchar("accounting_contact_phone"),
+  
+  // Insurance & Compliance
+  insuranceCarrier: varchar("insurance_carrier"),
+  insurancePolicyNumber: varchar("insurance_policy_number"),
+  insuranceExpirationDate: timestamp("insurance_expiration_date"),
+  liabilityAmount: decimal("liability_coverage_amount", { precision: 15, scale: 2 }),
+  workersCompCarrier: varchar("workers_comp_carrier"),
+  workersCompPolicyNumber: varchar("workers_comp_policy_number"),
+  workersCompExpiration: timestamp("workers_comp_expiration"),
+  
+  // Certifications
+  certifications: jsonb("certifications"), // Array of {type, number, issuer, expiry}
+  licenses: jsonb("licenses"), // Professional licenses
+  
+  // Tax Information
+  taxExempt: boolean("tax_exempt").default(false),
+  taxExemptNumber: varchar("tax_exempt_number"),
+  w9OnFile: boolean("w9_on_file").default(false),
+  w9Date: timestamp("w9_date"),
+  
+  // Performance & Risk
   status: vendorStatusEnum("status").default("pending_approval"),
-  organizationId: varchar("organization_id").notNull(),
+  riskScore: integer("risk_score"), // 1-100
+  performanceScore: integer("performance_score"), // 1-100
   totalSpend: decimal("total_spend", { precision: 15, scale: 2 }).default("0"),
+  totalOrders: integer("total_orders").default(0),
+  lastOrderDate: timestamp("last_order_date"),
+  
+  // Approval & Compliance
+  approvedBy: varchar("approved_by"),
+  approvedDate: timestamp("approved_date"),
+  nextReviewDate: timestamp("next_review_date"),
+  debarred: boolean("debarred").default(false),
+  debarmentReason: text("debarment_reason"),
+  
+  // Organization & Metadata
+  organizationId: varchar("organization_id").notNull(),
+  notes: text("notes"),
+  attachments: jsonb("attachments"), // Array of document URLs
+  metadata: jsonb("metadata"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export const payments = pgTable("payments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  paymentNumber: varchar("payment_number").unique(), // Auto-generated payment number
+  
+  // Amount Details
   amount: decimal("amount", { precision: 15, scale: 2 }).notNull(),
+  currency: varchar("currency").default("USD"),
+  exchangeRate: decimal("exchange_rate", { precision: 10, scale: 6 }),
+  discountAmount: decimal("discount_amount", { precision: 15, scale: 2 }).default("0"),
+  taxAmount: decimal("tax_amount", { precision: 15, scale: 2 }).default("0"),
+  netAmount: decimal("net_amount", { precision: 15, scale: 2 }),
+  
+  // Payment Details
   description: text("description"),
   type: paymentTypeEnum("type").notNull(),
+  method: varchar("payment_method"), // check, ach, wire, credit_card, cash
   status: paymentStatusEnum("status").default("pending"),
+  priority: varchar("priority").default("normal"), // urgent, high, normal, low
+  
+  // References
   vendorId: varchar("vendor_id"),
+  employeeId: varchar("employee_id"), // For expense reimbursements
+  invoiceNumber: varchar("invoice_number"),
+  purchaseOrderNumber: varchar("purchase_order_number"),
+  contractId: varchar("contract_id"),
   budgetCategoryId: varchar("budget_category_id"),
-  organizationId: varchar("organization_id").notNull(),
+  grantId: varchar("grant_id"),
+  projectCode: varchar("project_code"),
+  costCenter: varchar("cost_center"),
+  
+  // Banking Details
+  fromAccountId: varchar("from_account_id"),
+  toAccountName: varchar("to_account_name"),
+  toAccountNumber: varchar("to_account_number"),
+  toRoutingNumber: varchar("to_routing_number"),
+  toBankName: varchar("to_bank_name"),
+  checkNumber: varchar("check_number"),
+  wireConfirmation: varchar("wire_confirmation"),
+  achTraceNumber: varchar("ach_trace_number"),
+  
+  // Dates
   dueDate: timestamp("due_date"),
+  scheduledDate: timestamp("scheduled_date"),
   processedDate: timestamp("processed_date"),
+  clearedDate: timestamp("cleared_date"),
+  voidedDate: timestamp("voided_date"),
+  
+  // Approval Workflow
+  approvalLevel: integer("approval_level").default(1),
+  approvalNotes: text("approval_notes"),
+  approvals: jsonb("approvals"), // Array of {userId, timestamp, action, comments}
   createdBy: varchar("created_by").notNull(),
   approvedBy: varchar("approved_by"),
+  processedBy: varchar("processed_by"),
+  voidedBy: varchar("voided_by"),
+  voidReason: text("void_reason"),
+  
+  // Remittance Information
+  remittanceEmail: varchar("remittance_email"),
+  remittanceAddress: text("remittance_address"),
+  remittanceAdviceSent: boolean("remittance_advice_sent").default(false),
+  
+  // Supporting Documents
+  attachments: jsonb("attachments"), // Array of document URLs
+  
+  // Organization & Metadata
+  organizationId: varchar("organization_id").notNull(),
+  metadata: jsonb("metadata"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export const expenses = pgTable("expenses", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  expenseNumber: varchar("expense_number").unique(), // Auto-generated
+  
+  // Amount & Currency
   amount: decimal("amount", { precision: 15, scale: 2 }).notNull(),
+  currency: varchar("currency").default("USD"),
+  exchangeRate: decimal("exchange_rate", { precision: 10, scale: 6 }),
+  localAmount: decimal("local_amount", { precision: 15, scale: 2 }), // Amount in local currency
+  
+  // Expense Details
   description: text("description").notNull(),
-  status: expenseStatusEnum("status").default("draft"),
+  purpose: text("purpose"), // Business purpose
   category: varchar("category"),
+  subCategory: varchar("sub_category"),
+  expenseType: varchar("expense_type"), // travel, meal, supplies, etc.
+  
+  // Travel Related
+  tripId: varchar("trip_id"),
+  destination: varchar("destination"),
+  mileage: decimal("mileage", { precision: 10, scale: 2 }),
+  mileageRate: decimal("mileage_rate", { precision: 10, scale: 4 }),
+  
+  // Merchant Information
+  merchantName: varchar("merchant_name"),
+  merchantCategory: varchar("merchant_category"),
+  location: varchar("location"),
+  
+  // Payment Information
+  paymentMethod: varchar("payment_method"), // cash, credit_card, corporate_card, check
+  cardUsed: varchar("card_id"), // Reference to issued card if corporate card used
+  isReimbursable: boolean("is_reimbursable").default(true),
+  reimbursementMethod: varchar("reimbursement_method"), // direct_deposit, check, payroll
+  
+  // Receipt & Documentation
   receiptUrl: varchar("receipt_url"),
+  receiptUploaded: boolean("receipt_uploaded").default(false),
+  receiptRequired: boolean("receipt_required").default(true),
+  attachments: jsonb("attachments"), // Array of document URLs
+  missingReceiptReason: text("missing_receipt_reason"),
+  
+  // Dates
   expenseDate: timestamp("expense_date").notNull(),
+  submittedDate: timestamp("submitted_date"),
+  approvedDate: timestamp("approved_date"),
+  reimbursedDate: timestamp("reimbursed_date"),
+  
+  // People & Approval
   submittedBy: varchar("submitted_by").notNull(),
+  employeeId: varchar("employee_id"),
+  department: varchar("department"),
   approvedBy: varchar("approved_by"),
+  approvalNotes: text("approval_notes"),
+  rejectionReason: text("rejection_reason"),
+  
+  // Financial References
   budgetCategoryId: varchar("budget_category_id"),
+  projectCode: varchar("project_code"),
+  costCenter: varchar("cost_center"),
+  grantId: varchar("grant_id"),
+  glAccountCode: varchar("gl_account_code"), // General Ledger account
+  
+  // Compliance & Policy
+  status: expenseStatusEnum("status").default("draft"),
+  policyViolations: jsonb("policy_violations"), // Array of violations
+  requiresAudit: boolean("requires_audit").default(false),
+  auditNotes: text("audit_notes"),
+  
+  // Attendees (for meals/entertainment)
+  hasAttendees: boolean("has_attendees").default(false),
+  attendees: jsonb("attendees"), // Array of {name, company, title}
+  attendeeCount: integer("attendee_count"),
+  perPersonAmount: decimal("per_person_amount", { precision: 15, scale: 2 }),
+  
+  // Tax Information
+  taxAmount: decimal("tax_amount", { precision: 15, scale: 2 }),
+  taxRate: decimal("tax_rate", { precision: 5, scale: 4 }),
+  isTaxExempt: boolean("is_tax_exempt").default(false),
+  taxExemptReason: varchar("tax_exempt_reason"),
+  
   organizationId: varchar("organization_id").notNull(),
+  metadata: jsonb("metadata"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -136,25 +511,116 @@ export const digitalWallets = pgTable("digital_wallets", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: varchar("name").notNull(),
   type: walletTypeEnum("type").notNull(),
+  
+  // Balance Information
   balance: decimal("balance", { precision: 15, scale: 2 }).default("0"),
+  availableBalance: decimal("available_balance", { precision: 15, scale: 2 }).default("0"),
+  pendingBalance: decimal("pending_balance", { precision: 15, scale: 2 }).default("0"),
+  reservedBalance: decimal("reserved_balance", { precision: 15, scale: 2 }).default("0"),
+  
+  // Account Details
   accountNumber: varchar("account_number"),
   routingNumber: varchar("routing_number"),
+  swiftCode: varchar("swift_code"),
+  iban: varchar("iban"),
+  accountType: varchar("account_type"), // checking, savings, money_market
+  
+  // Limits & Controls
+  dailyLimit: decimal("daily_limit", { precision: 15, scale: 2 }),
+  monthlyLimit: decimal("monthly_limit", { precision: 15, scale: 2 }),
+  transactionLimit: decimal("transaction_limit", { precision: 15, scale: 2 }),
+  minimumBalance: decimal("minimum_balance", { precision: 15, scale: 2 }),
+  overdraftProtection: boolean("overdraft_protection").default(false),
+  overdraftLimit: decimal("overdraft_limit", { precision: 15, scale: 2 }),
+  
+  // Interest & Fees
+  interestRate: decimal("interest_rate", { precision: 5, scale: 4 }),
+  monthlyFee: decimal("monthly_fee", { precision: 15, scale: 2 }),
+  lastInterestDate: timestamp("last_interest_date"),
+  
+  // Security & Compliance
+  requiresDualApproval: boolean("requires_dual_approval").default(false),
+  approvers: jsonb("approvers"), // Array of user IDs
+  allowedTransactionTypes: text("allowed_transaction_types").array(),
+  blockedTransactionTypes: text("blocked_transaction_types").array(),
+  
+  // Integration
+  provider: varchar("provider"), // stripe, plaid, unit, etc.
+  externalAccountId: varchar("external_account_id"), // Provider's account ID
+  lastSyncDate: timestamp("last_sync_date"),
+  syncStatus: varchar("sync_status"), // synced, pending, error
+  
+  // Status & Metadata
   isActive: boolean("is_active").default(true),
+  isFrozen: boolean("is_frozen").default(false),
+  frozenReason: text("frozen_reason"),
+  frozenBy: varchar("frozen_by"),
+  frozenDate: timestamp("frozen_date"),
+  
   organizationId: varchar("organization_id").notNull(),
-  externalAccountId: varchar("external_account_id"), // for integration with banking APIs
+  metadata: jsonb("metadata"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export const transactions = pgTable("transactions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  transactionNumber: varchar("transaction_number").unique(), // Auto-generated
+  
+  // Amount & Type
   amount: decimal("amount", { precision: 15, scale: 2 }).notNull(),
   type: varchar("type").notNull(), // debit, credit
+  category: transactionTypeEnum("category"), // More detailed categorization
+  currency: varchar("currency").default("USD"),
+  exchangeRate: decimal("exchange_rate", { precision: 10, scale: 6 }),
+  
+  // Description & References
   description: text("description"),
+  memo: text("memo"),
+  reference: varchar("reference_number"),
+  
+  // Account Information
   walletId: varchar("wallet_id").notNull(),
+  counterpartyName: varchar("counterparty_name"),
+  counterpartyAccount: varchar("counterparty_account"),
+  counterpartyBank: varchar("counterparty_bank"),
+  
+  // Related Entities
   paymentId: varchar("payment_id"),
   expenseId: varchar("expense_id"),
+  invoiceId: varchar("invoice_id"),
+  vendorId: varchar("vendor_id"),
+  employeeId: varchar("employee_id"),
+  
+  // Processing Information
+  status: varchar("status").default("completed"), // pending, processing, completed, failed, reversed
+  processingDate: timestamp("processing_date"),
+  settlementDate: timestamp("settlement_date"),
+  clearedDate: timestamp("cleared_date"),
+  
+  // Fees & Balances
+  fee: decimal("fee", { precision: 15, scale: 2 }).default("0"),
+  runningBalance: decimal("running_balance", { precision: 15, scale: 2 }),
+  
+  // Reconciliation
+  isReconciled: boolean("is_reconciled").default(false),
+  reconciledBy: varchar("reconciled_by"),
+  reconciledDate: timestamp("reconciled_date"),
+  reconciliationNotes: text("reconciliation_notes"),
+  
+  // Audit Trail
+  createdBy: varchar("created_by"),
+  approvedBy: varchar("approved_by"),
+  reversedBy: varchar("reversed_by"),
+  reversalDate: timestamp("reversal_date"),
+  reversalReason: text("reversal_reason"),
+  
+  // External References
+  externalTransactionId: varchar("external_transaction_id"),
+  provider: varchar("provider"),
+  
   organizationId: varchar("organization_id").notNull(),
+  metadata: jsonb("metadata"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -200,24 +666,100 @@ export const integrations = pgTable("integrations", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-// Card Issuing and Management
+// Card Issuing and Management - Enhanced with comprehensive fields
 export const issuedCards = pgTable("issued_cards", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  cardNumber: varchar("card_number").notNull(), // encrypted
+  cardNumber: varchar("card_number").notNull(), // encrypted - full number
+  lastFour: varchar("last_four"), // Last 4 digits for display
+  
+  // Card Details
   cardType: cardTypeEnum("card_type").notNull(),
+  cardBrand: varchar("card_brand"), // visa, mastercard, amex
+  cardTier: varchar("card_tier"), // standard, premium, executive
   status: cardStatusEnum("status").default("pending"),
+  statusReason: text("status_reason"),
+  
+  // Cardholder Information
   holderName: varchar("holder_name").notNull(),
   holderId: varchar("holder_id").notNull(), // user or employee ID
+  employeeId: varchar("employee_id"),
+  department: varchar("department"),
+  costCenter: varchar("cost_center"),
+  
+  // Card Security
+  cvv: varchar("cvv"), // encrypted
+  pin: varchar("pin"), // encrypted
+  pinSet: boolean("pin_set").default(false),
+  pinFailedAttempts: integer("pin_failed_attempts").default(0),
+  pinLockedUntil: timestamp("pin_locked_until"),
+  
+  // Limits & Controls
+  spendingLimit: decimal("spending_limit", { precision: 15, scale: 2 }),
+  dailyLimit: decimal("daily_limit", { precision: 15, scale: 2 }),
+  monthlyLimit: decimal("monthly_limit", { precision: 15, scale: 2 }),
+  transactionLimit: decimal("transaction_limit", { precision: 15, scale: 2 }),
+  atmWithdrawalLimit: decimal("atm_withdrawal_limit", { precision: 15, scale: 2 }),
+  limitPeriod: varchar("limit_period"), // daily, weekly, monthly, per_transaction
+  
+  // Spending Controls
+  allowedCategories: text("allowed_categories").array().default([]),
+  blockedCategories: text("blocked_categories").array().default([]),
+  allowedMerchants: text("allowed_merchants").array().default([]),
+  blockedMerchants: text("blocked_merchants").array().default([]),
+  allowedCountries: text("allowed_countries").array().default([]),
+  blockedCountries: text("blocked_countries").array().default([]),
+  
+  // Usage Tracking
+  currentSpending: decimal("current_spending", { precision: 15, scale: 2 }).default("0"),
+  currentPeriodSpending: decimal("current_period_spending", { precision: 15, scale: 2 }).default("0"),
+  periodStartDate: timestamp("period_start_date"),
+  lastTransactionDate: timestamp("last_transaction_date"),
+  lastTransactionAmount: decimal("last_transaction_amount", { precision: 15, scale: 2 }),
+  totalTransactions: integer("total_transactions").default(0),
+  
+  // Features & Permissions
+  allowOnlineTransactions: boolean("allow_online_transactions").default(true),
+  allowInternationalTransactions: boolean("allow_international").default(false),
+  allowAtmWithdrawals: boolean("allow_atm").default(false),
+  allowContactlessPayments: boolean("allow_contactless").default(true),
+  requiresApproval: boolean("requires_approval").default(false),
+  approvalThreshold: decimal("approval_threshold", { precision: 15, scale: 2 }),
+  
+  // Card Lifecycle
+  issuedDate: timestamp("issued_date"),
+  activatedDate: timestamp("activated_date"),
+  expiryDate: timestamp("expiry_date"),
+  renewalDate: timestamp("renewal_date"),
+  closedDate: timestamp("closed_date"),
+  closedReason: text("closed_reason"),
+  
+  // Physical Card Details
+  isVirtual: boolean("is_virtual").default(false),
+  hasPhysicalCard: boolean("has_physical_card").default(false),
+  shippingAddress: text("shipping_address"),
+  shippingTrackingNumber: varchar("shipping_tracking_number"),
+  deliveryStatus: varchar("delivery_status"), // pending, shipped, delivered
+  deliveryDate: timestamp("delivery_date"),
+  
+  // Security Events
+  frozenAt: timestamp("frozen_at"),
+  frozenBy: varchar("frozen_by"),
+  frozenReason: text("frozen_reason"),
+  unfrozenAt: timestamp("unfrozen_at"),
+  unfrozenBy: varchar("unfrozen_by"),
+  reportedLostDate: timestamp("reported_lost_date"),
+  reportedStolenDate: timestamp("reported_stolen_date"),
+  
+  // Integration
   organizationId: varchar("organization_id").notNull(),
   walletId: varchar("wallet_id"),
   provider: paymentProviderEnum("provider").notNull(),
   externalCardId: varchar("external_card_id"), // provider's card ID
-  spendingLimit: decimal("spending_limit", { precision: 15, scale: 2 }),
-  monthlyLimit: decimal("monthly_limit", { precision: 15, scale: 2 }),
-  allowedCategories: text("allowed_categories").array().default([]),
-  blockedCategories: text("blocked_categories").array().default([]),
-  expiryDate: timestamp("expiry_date"),
-  isVirtual: boolean("is_virtual").default(false),
+  
+  // Metadata
+  notes: text("notes"),
+  tags: text("tags").array().default([]),
+  metadata: jsonb("metadata"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -242,127 +784,675 @@ export const bankAccounts = pgTable("bank_accounts", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-// Compliance and Security Screening
+// Compliance and Security Screening - Enhanced with comprehensive tracking
 export const complianceRecords = pgTable("compliance_records", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  entityType: varchar("entity_type").notNull(), // vendor, user, transaction
+  recordNumber: varchar("record_number").unique(),
+  
+  // Entity Information
+  entityType: varchar("entity_type").notNull(), // vendor, user, transaction, payment
   entityId: varchar("entity_id").notNull(),
-  organizationId: varchar("organization_id").notNull(),
-  screeningType: varchar("screening_type").notNull(), // ofac, aml, background, etc.
+  entityName: varchar("entity_name"),
+  entityDetails: jsonb("entity_details"), // Relevant entity information
+  
+  // Screening Details
+  screeningType: varchar("screening_type").notNull(), // ofac, aml, kyc, background, credit, sanctions
+  screeningCategory: varchar("screening_category"), // initial, periodic, triggered, manual
+  screeningLevel: varchar("screening_level"), // basic, enhanced, comprehensive
+  provider: varchar("provider").notNull(), // thomson_reuters, lexisnexis, verafin, etc.
+  
+  // Results
   status: complianceStatusEnum("status").default("pending_review"),
-  provider: varchar("provider").notNull(), // thomson_reuters, lexisnexis, etc.
   results: jsonb("results"),
-  riskScore: integer("risk_score"),
+  matchScore: decimal("match_score", { precision: 5, scale: 2 }), // Percentage match
+  riskScore: integer("risk_score"), // 0-100
+  riskLevel: varchar("risk_level"), // low, medium, high, critical
+  
+  // Findings & Flags
+  findings: jsonb("findings"), // Detailed findings array
   flags: text("flags").array().default([]),
+  redFlags: text("red_flags").array().default([]),
+  watchlistMatches: jsonb("watchlist_matches"), // Array of watchlist hits
+  adverseMedia: jsonb("adverse_media"), // Negative news findings
+  pepStatus: boolean("pep_status").default(false), // Politically Exposed Person
+  
+  // Actions & Remediation
+  actionRequired: boolean("action_required").default(false),
+  actionItems: jsonb("action_items"), // Array of required actions
+  remediationSteps: text("remediation_steps"),
+  mitigationMeasures: jsonb("mitigation_measures"),
+  
+  // Review Process
+  requiresReview: boolean("requires_review").default(true),
+  reviewLevel: varchar("review_level"), // manager, compliance, legal
   reviewedBy: varchar("reviewed_by"),
   reviewedAt: timestamp("reviewed_at"),
+  reviewNotes: text("review_notes"),
+  reviewDecision: varchar("review_decision"), // approve, reject, escalate, monitor
+  
+  // Escalation
+  isEscalated: boolean("is_escalated").default(false),
+  escalatedTo: varchar("escalated_to"),
+  escalatedAt: timestamp("escalated_at"),
+  escalationReason: text("escalation_reason"),
+  
+  // Documentation
+  documentationRequired: boolean("documentation_required").default(false),
+  documentsReceived: jsonb("documents_received"), // Array of document references
+  documentDeadline: timestamp("document_deadline"),
+  
+  // Monitoring
+  ongoingMonitoring: boolean("ongoing_monitoring").default(false),
+  monitoringFrequency: varchar("monitoring_frequency"), // daily, weekly, monthly, quarterly
+  lastMonitoredAt: timestamp("last_monitored_at"),
+  nextMonitoringDate: timestamp("next_monitoring_date"),
+  
+  // Regulatory References
+  regulatoryRequirement: varchar("regulatory_requirement"),
+  complianceStandard: varchar("compliance_standard"), // ISO, SOC2, etc.
+  reportingRequired: boolean("reporting_required").default(false),
+  reportedToAuthority: boolean("reported_to_authority").default(false),
+  reportingDate: timestamp("reporting_date"),
+  reportingReference: varchar("reporting_reference"),
+  
+  // Validity
+  validFrom: timestamp("valid_from"),
   expiresAt: timestamp("expires_at"),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
-});
-
-// Audit Trails and Logs
-export const auditLogs = pgTable("audit_logs", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  renewalRequired: boolean("renewal_required").default(false),
+  renewalDate: timestamp("renewal_date"),
+  
+  // Audit Trail
+  auditLog: jsonb("audit_log"), // Array of all actions taken
+  lastUpdatedBy: varchar("last_updated_by"),
+  
   organizationId: varchar("organization_id").notNull(),
-  userId: varchar("user_id"),
-  action: varchar("action").notNull(),
-  entityType: varchar("entity_type").notNull(),
-  entityId: varchar("entity_id"),
-  oldValues: jsonb("old_values"),
-  newValues: jsonb("new_values"),
-  ipAddress: varchar("ip_address"),
-  userAgent: varchar("user_agent"),
   metadata: jsonb("metadata"),
   createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-// Grant Management
+// Audit Trails and Logs - Enhanced with comprehensive tracking
+export const auditLogs = pgTable("audit_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  auditNumber: varchar("audit_number").unique(),
+  
+  // Action Details
+  action: varchar("action").notNull(), // create, update, delete, view, approve, reject, etc.
+  actionCategory: varchar("action_category"), // data, security, financial, administrative
+  actionDescription: text("action_description"),
+  severity: varchar("severity"), // info, warning, critical
+  
+  // Entity Information
+  entityType: varchar("entity_type").notNull(),
+  entityId: varchar("entity_id"),
+  entityName: varchar("entity_name"),
+  entityPath: varchar("entity_path"), // Full path/hierarchy
+  
+  // Changes
+  oldValues: jsonb("old_values"),
+  newValues: jsonb("new_values"),
+  changedFields: text("changed_fields").array(),
+  changesSummary: text("changes_summary"),
+  dataSize: integer("data_size"), // Size of change in bytes
+  
+  // User & Session
+  userId: varchar("user_id"),
+  userName: varchar("user_name"),
+  userRole: varchar("user_role"),
+  sessionId: varchar("session_id"),
+  impersonatedBy: varchar("impersonated_by"), // If action was done on behalf of
+  
+  // Technical Details
+  ipAddress: varchar("ip_address"),
+  ipLocation: jsonb("ip_location"), // Geo-location data
+  userAgent: varchar("user_agent"),
+  deviceType: varchar("device_type"), // desktop, mobile, tablet, api
+  browser: varchar("browser"),
+  operatingSystem: varchar("operating_system"),
+  
+  // Request Information
+  requestId: varchar("request_id"),
+  requestMethod: varchar("request_method"), // GET, POST, PUT, DELETE
+  requestUrl: text("request_url"),
+  requestHeaders: jsonb("request_headers"),
+  requestBody: jsonb("request_body"),
+  responseStatus: integer("response_status"), // HTTP status code
+  responseTime: integer("response_time_ms"), // Response time in milliseconds
+  
+  // Security Context
+  authMethod: varchar("auth_method"), // password, sso, api_key, oauth
+  permissionsUsed: text("permissions_used").array(),
+  accessLevel: varchar("access_level"),
+  mfaUsed: boolean("mfa_used").default(false),
+  
+  // Compliance & Risk
+  isHighRisk: boolean("is_high_risk").default(false),
+  riskFactors: text("risk_factors").array(),
+  requiresReview: boolean("requires_review").default(false),
+  reviewStatus: varchar("review_status"), // pending, reviewed, flagged
+  reviewedBy: varchar("reviewed_by"),
+  reviewedAt: timestamp("reviewed_at"),
+  reviewNotes: text("review_notes"),
+  
+  // Financial Impact
+  hasFinancialImpact: boolean("has_financial_impact").default(false),
+  financialAmount: decimal("financial_amount", { precision: 15, scale: 2 }),
+  financialAccount: varchar("financial_account"),
+  
+  // Error Handling
+  isError: boolean("is_error").default(false),
+  errorCode: varchar("error_code"),
+  errorMessage: text("error_message"),
+  errorStack: text("error_stack"),
+  
+  // Retention & Archival
+  retentionPeriod: integer("retention_period_days"),
+  archiveDate: timestamp("archive_date"),
+  isArchived: boolean("is_archived").default(false),
+  isPurged: boolean("is_purged").default(false),
+  
+  // Context & Metadata
+  organizationId: varchar("organization_id").notNull(),
+  departmentId: varchar("department_id"),
+  correlationId: varchar("correlation_id"), // To link related actions
+  parentAuditId: varchar("parent_audit_id"), // For nested actions
+  tags: text("tags").array().default([]),
+  metadata: jsonb("metadata"),
+  details: jsonb("details"), // Additional structured details
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Grant Management - Enhanced with comprehensive grant tracking
 export const grants = pgTable("grants", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  organizationId: varchar("organization_id").notNull(),
+  grantNumber: varchar("grant_number").unique(),
+  
+  // Grant Identification
   grantorName: varchar("grantor_name").notNull(),
+  grantorType: varchar("grantor_type"), // federal, state, foundation, corporate
+  grantorAgency: varchar("grantor_agency"),
+  grantorContactName: varchar("grantor_contact_name"),
+  grantorContactEmail: varchar("grantor_contact_email"),
+  grantorContactPhone: varchar("grantor_contact_phone"),
+  
+  // Grant Details
   grantName: varchar("grant_name").notNull(),
-  grantNumber: varchar("grant_number"),
+  grantType: varchar("grant_type"), // formula, competitive, continuation, earmark
+  catalogNumber: varchar("cfda_number"), // Catalog of Federal Domestic Assistance
+  opportunityNumber: varchar("opportunity_number"),
+  
+  // Financial Information
   amount: decimal("amount", { precision: 15, scale: 2 }).notNull(),
+  amountRequested: decimal("amount_requested", { precision: 15, scale: 2 }),
+  amountAwarded: decimal("amount_awarded", { precision: 15, scale: 2 }),
   amountReceived: decimal("amount_received", { precision: 15, scale: 2 }).default("0"),
   amountSpent: decimal("amount_spent", { precision: 15, scale: 2 }).default("0"),
-  status: grantStatusEnum("status").default("applied"),
+  amountRemaining: decimal("amount_remaining", { precision: 15, scale: 2 }),
+  matchRequired: boolean("match_required").default(false),
+  matchAmount: decimal("match_amount", { precision: 15, scale: 2 }),
+  matchPercentage: decimal("match_percentage", { precision: 5, scale: 2 }),
+  indirectCostRate: decimal("indirect_cost_rate", { precision: 5, scale: 2 }),
+  
+  // Payment Schedule
+  paymentMethod: varchar("payment_method"), // advance, reimbursement, working_capital
+  paymentSchedule: jsonb("payment_schedule"), // Array of payment dates/amounts
+  advanceReceived: decimal("advance_received", { precision: 15, scale: 2 }),
+  reimbursementsPending: decimal("reimbursements_pending", { precision: 15, scale: 2 }),
+  
+  // Timeline
   applicationDate: timestamp("application_date"),
+  submissionDeadline: timestamp("submission_deadline"),
+  awardDate: timestamp("award_date"),
   startDate: timestamp("start_date"),
   endDate: timestamp("end_date"),
+  periodOfPerformance: varchar("period_of_performance"),
+  extensionDeadline: timestamp("extension_deadline"),
+  closeoutDate: timestamp("closeout_date"),
+  
+  // Status & Approval
+  status: grantStatusEnum("status").default("applied"),
+  subStatus: varchar("sub_status"), // draft, submitted, under_review, negotiation
+  approvalStatus: varchar("approval_status"),
+  approvedBy: varchar("approved_by"),
+  approvalDate: timestamp("approval_date"),
+  
+  // Purpose & Scope
   purpose: text("purpose"),
+  objectives: jsonb("objectives"), // Array of objectives
+  deliverables: jsonb("deliverables"), // Array of deliverables
+  performanceMetrics: jsonb("performance_metrics"),
+  targetPopulation: text("target_population"),
+  geographicScope: varchar("geographic_scope"),
+  
+  // Restrictions & Compliance
   restrictions: text("restrictions"),
+  allowableExpenses: jsonb("allowable_expenses"),
+  prohibitedExpenses: jsonb("prohibited_expenses"),
+  specialConditions: text("special_conditions"),
+  complianceRequirements: jsonb("compliance_requirements"),
+  auditRequirements: text("audit_requirements"),
+  
+  // Reporting
   reportingRequirements: text("reporting_requirements"),
+  reportingFrequency: varchar("reporting_frequency"), // monthly, quarterly, annual
+  reportsDue: jsonb("reports_due"), // Array of report types and due dates
+  lastReportDate: timestamp("last_report_date"),
+  nextReportDue: timestamp("next_report_due"),
+  reportsSubmitted: integer("reports_submitted").default(0),
+  
+  // Budget & Categories
+  budgetNarrative: text("budget_narrative"),
+  budgetCategories: jsonb("budget_categories"), // Detailed budget breakdown
+  costCategories: jsonb("cost_categories"), // Personnel, equipment, supplies, etc.
+  budgetModifications: jsonb("budget_modifications"), // History of changes
+  
+  // Personnel
+  projectDirector: varchar("project_director"),
+  principalInvestigator: varchar("principal_investigator"),
+  grantWriter: varchar("grant_writer"),
   managedBy: varchar("managed_by").notNull(),
+  grantTeam: jsonb("grant_team"), // Array of team members
+  
+  // Subrecipients
+  hasSubrecipients: boolean("has_subrecipients").default(false),
+  subrecipients: jsonb("subrecipients"), // Array of subrecipient details
+  subawardTotal: decimal("subaward_total", { precision: 15, scale: 2 }),
+  
+  // Risk & Monitoring
+  riskLevel: varchar("risk_level"), // low, medium, high
+  riskFactors: jsonb("risk_factors"),
+  monitoringPlan: text("monitoring_plan"),
+  siteVisitRequired: boolean("site_visit_required").default(false),
+  lastSiteVisit: timestamp("last_site_visit"),
+  
+  // Documentation
+  applicationDocuments: jsonb("application_documents"),
+  awardDocuments: jsonb("award_documents"),
+  supportingDocuments: jsonb("supporting_documents"),
+  
+  // Metadata
+  organizationId: varchar("organization_id").notNull(),
+  departmentId: varchar("department_id"),
+  tags: text("tags").array().default([]),
+  notes: text("notes"),
+  metadata: jsonb("metadata"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-// Asset Management
+// Asset Management - Enhanced with comprehensive asset tracking
 export const assets = pgTable("assets", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  organizationId: varchar("organization_id").notNull(),
-  assetTag: varchar("asset_tag").notNull(),
+  assetTag: varchar("asset_tag").notNull().unique(),
+  
+  // Asset Identification
   name: varchar("name").notNull(),
-  category: varchar("category").notNull(), // vehicle, equipment, software, etc.
   description: text("description"),
+  category: varchar("category").notNull(), // vehicle, equipment, building, land, software, infrastructure
+  subCategory: varchar("sub_category"),
+  assetClass: varchar("asset_class"), // capital, non-capital, controlled
+  assetType: varchar("asset_type"), // tangible, intangible
+  
+  // Physical Attributes
+  manufacturer: varchar("manufacturer"),
+  model: varchar("model"),
+  serialNumber: varchar("serial_number"),
+  barcode: varchar("barcode"),
+  quantity: integer("quantity").default(1),
+  unitOfMeasure: varchar("unit_of_measure"),
+  color: varchar("color"),
+  size: varchar("size"),
+  weight: decimal("weight", { precision: 10, scale: 2 }),
+  dimensions: jsonb("dimensions"), // {length, width, height}
+  
+  // Financial Information
   purchasePrice: decimal("purchase_price", { precision: 15, scale: 2 }),
+  acquisitionCost: decimal("acquisition_cost", { precision: 15, scale: 2 }), // Including shipping, installation
   currentValue: decimal("current_value", { precision: 15, scale: 2 }),
+  salvageValue: decimal("salvage_value", { precision: 15, scale: 2 }),
+  replacementCost: decimal("replacement_cost", { precision: 15, scale: 2 }),
+  insuranceValue: decimal("insurance_value", { precision: 15, scale: 2 }),
+  
+  // Purchase Information
+  purchaseDate: timestamp("purchase_date"),
+  purchaseOrderNumber: varchar("purchase_order_number"),
+  invoiceNumber: varchar("invoice_number"),
+  vendorId: varchar("vendor_id"),
+  fundingSource: varchar("funding_source"),
+  grantId: varchar("grant_id"),
+  projectCode: varchar("project_code"),
+  
+  // Depreciation
+  depreciationMethod: varchar("depreciation_method"), // straight-line, declining-balance, sum-of-years
+  usefulLife: integer("useful_life_years"),
+  depreciationStartDate: timestamp("depreciation_start_date"),
+  accumulatedDepreciation: decimal("accumulated_depreciation", { precision: 15, scale: 2 }).default("0"),
+  monthlyDepreciation: decimal("monthly_depreciation", { precision: 15, scale: 2 }),
+  lastDepreciationDate: timestamp("last_depreciation_date"),
+  fullyDepreciated: boolean("fully_depreciated").default(false),
+  
+  // Location & Assignment
   status: assetStatusEnum("status").default("active"),
   location: varchar("location"),
-  assignedTo: varchar("assigned_to"),
-  purchaseDate: timestamp("purchase_date"),
+  building: varchar("building"),
+  floor: varchar("floor"),
+  room: varchar("room"),
+  assignedTo: varchar("assigned_to"), // User/employee ID
+  assignedDepartment: varchar("assigned_department"),
+  assignedDate: timestamp("assigned_date"),
+  previousAssignments: jsonb("previous_assignments"), // History of assignments
+  
+  // Warranty & Service
   warrantyExpiry: timestamp("warranty_expiry"),
+  warrantyProvider: varchar("warranty_provider"),
+  warrantyTerms: text("warranty_terms"),
+  serviceContractNumber: varchar("service_contract_number"),
+  serviceContractExpiry: timestamp("service_contract_expiry"),
+  serviceProvider: varchar("service_provider"),
+  
+  // Maintenance
+  maintenanceRequired: boolean("maintenance_required").default(false),
   maintenanceSchedule: jsonb("maintenance_schedule"),
-  depreciationMethod: varchar("depreciation_method"),
-  usefulLife: integer("useful_life_years"),
-  vendorId: varchar("vendor_id"),
+  lastMaintenanceDate: timestamp("last_maintenance_date"),
+  nextMaintenanceDate: timestamp("next_maintenance_date"),
+  maintenanceHistory: jsonb("maintenance_history"), // Array of maintenance records
+  maintenanceCost: decimal("total_maintenance_cost", { precision: 15, scale: 2 }).default("0"),
+  
+  // Condition & Inspection
+  condition: varchar("condition"), // excellent, good, fair, poor
+  lastInspectionDate: timestamp("last_inspection_date"),
+  nextInspectionDate: timestamp("next_inspection_date"),
+  inspectionNotes: text("inspection_notes"),
+  
+  // Disposal Information
+  disposalDate: timestamp("disposal_date"),
+  disposalMethod: varchar("disposal_method"), // sale, donation, recycling, destruction
+  disposalReason: text("disposal_reason"),
+  disposalValue: decimal("disposal_value", { precision: 15, scale: 2 }),
+  disposalAuthorizedBy: varchar("disposal_authorized_by"),
+  
+  // Compliance & Documentation
+  complianceRequired: boolean("compliance_required").default(false),
+  complianceStandards: text("compliance_standards").array(),
+  certifications: jsonb("certifications"),
+  licenses: jsonb("licenses"),
+  
+  // Insurance
+  insured: boolean("insured").default(false),
+  insurancePolicyNumber: varchar("insurance_policy_number"),
+  insuranceProvider: varchar("insurance_provider"),
+  insuranceExpiry: timestamp("insurance_expiry"),
+  
+  // Images & Documents
+  images: jsonb("images"), // Array of image URLs
+  documents: jsonb("documents"), // Array of document references
+  manuals: jsonb("manuals"), // User manuals, technical specs
+  
+  // Metadata
+  organizationId: varchar("organization_id").notNull(),
+  customFields: jsonb("custom_fields"),
+  tags: text("tags").array().default([]),
+  notes: text("notes"),
+  metadata: jsonb("metadata"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-// Procurement Management
+// Procurement Management - Enhanced with comprehensive procurement tracking
 export const procurements = pgTable("procurements", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  organizationId: varchar("organization_id").notNull(),
-  procurementNumber: varchar("procurement_number").notNull(),
+  procurementNumber: varchar("procurement_number").notNull().unique(),
+  
+  // Procurement Details
   title: varchar("title").notNull(),
   description: text("description"),
   category: varchar("category").notNull(),
+  subCategory: varchar("sub_category"),
+  procurementType: varchar("procurement_type"), // goods, services, works, consulting
+  procurementMethod: varchar("procurement_method"), // open, limited, direct, emergency
+  
+  // Financial Information
   estimatedValue: decimal("estimated_value", { precision: 15, scale: 2 }),
+  budgetAvailable: decimal("budget_available", { precision: 15, scale: 2 }),
+  reservePrice: decimal("reserve_price", { precision: 15, scale: 2 }),
+  bidSecurityRequired: boolean("bid_security_required").default(false),
+  bidSecurityAmount: decimal("bid_security_amount", { precision: 15, scale: 2 }),
+  performanceBondRequired: boolean("performance_bond_required").default(false),
+  performanceBondPercentage: decimal("performance_bond_percentage", { precision: 5, scale: 2 }),
+  
+  // Budget References
   budgetCategoryId: varchar("budget_category_id"),
+  fundCode: varchar("fund_code"),
+  projectCode: varchar("project_code"),
+  costCenter: varchar("cost_center"),
+  grantId: varchar("grant_id"),
+  
+  // Timeline
   status: procurementStatusEnum("status").default("draft"),
+  planningDate: timestamp("planning_date"),
+  approvalDate: timestamp("approval_date"),
   publicationDate: timestamp("publication_date"),
+  preBidMeetingDate: timestamp("pre_bid_meeting_date"),
+  clarificationDeadline: timestamp("clarification_deadline"),
   biddingDeadline: timestamp("bidding_deadline"),
+  bidOpeningDate: timestamp("bid_opening_date"),
+  evaluationStartDate: timestamp("evaluation_start_date"),
+  evaluationEndDate: timestamp("evaluation_end_date"),
   awardDate: timestamp("award_date"),
-  awardedVendorId: varchar("awarded_vendor_id"),
-  awardedAmount: decimal("awarded_amount", { precision: 15, scale: 2 }),
+  contractSigningDate: timestamp("contract_signing_date"),
   contractStartDate: timestamp("contract_start_date"),
   contractEndDate: timestamp("contract_end_date"),
-  managedBy: varchar("managed_by").notNull(),
+  
+  // Requirements
   requirements: text("requirements"),
+  technicalSpecifications: jsonb("technical_specifications"),
+  qualificationCriteria: jsonb("qualification_criteria"),
+  mandatoryRequirements: jsonb("mandatory_requirements"),
+  deliverables: jsonb("deliverables"),
+  milestones: jsonb("milestones"),
+  
+  // Evaluation
   evaluationCriteria: text("evaluation_criteria"),
+  evaluationMethod: varchar("evaluation_method"), // lowest_price, best_value, quality_based
+  scoringMatrix: jsonb("scoring_matrix"),
+  technicalWeight: decimal("technical_weight", { precision: 5, scale: 2 }),
+  financialWeight: decimal("financial_weight", { precision: 5, scale: 2 }),
+  
+  // Bidding Information
+  numberOfBidsReceived: integer("number_of_bids_received").default(0),
+  bidsList: jsonb("bids_list"), // Summary of all bids
+  shortlistedVendors: jsonb("shortlisted_vendors"),
+  disqualifiedVendors: jsonb("disqualified_vendors"),
+  
+  // Award Information
+  awardedVendorId: varchar("awarded_vendor_id"),
+  awardedVendorName: varchar("awarded_vendor_name"),
+  awardedAmount: decimal("awarded_amount", { precision: 15, scale: 2 }),
+  negotiatedAmount: decimal("negotiated_amount", { precision: 15, scale: 2 }),
+  savingsAchieved: decimal("savings_achieved", { precision: 15, scale: 2 }),
+  awardJustification: text("award_justification"),
+  
+  // Contract Details
+  contractNumber: varchar("contract_number"),
+  contractType: varchar("contract_type"), // fixed_price, cost_plus, time_materials
+  paymentTerms: text("payment_terms"),
+  deliveryTerms: text("delivery_terms"),
+  penaltyClauses: jsonb("penalty_clauses"),
+  
+  // Compliance
+  complianceChecked: boolean("compliance_checked").default(false),
+  ethicsReviewRequired: boolean("ethics_review_required").default(false),
+  conflictOfInterest: boolean("conflict_of_interest").default(false),
+  sustainabilityRequirements: jsonb("sustainability_requirements"),
+  localContentRequirements: jsonb("local_content_requirements"),
+  
+  // Communication
+  contactPerson: varchar("contact_person"),
+  contactEmail: varchar("contact_email"),
+  contactPhone: varchar("contact_phone"),
+  clarifications: jsonb("clarifications"), // Q&A during bidding
+  amendments: jsonb("amendments"), // Changes to original tender
+  
+  // Documents
+  tenderDocuments: jsonb("tender_documents"),
+  addendums: jsonb("addendums"),
+  bidDocuments: jsonb("bid_documents"),
+  evaluationReports: jsonb("evaluation_reports"),
+  awardNotice: varchar("award_notice_url"),
+  
+  // Audit Trail
+  managedBy: varchar("managed_by").notNull(),
+  procurementCommittee: jsonb("procurement_committee"), // Committee members
+  approvers: jsonb("approvers"), // Approval chain
+  protestsReceived: integer("protests_received").default(0),
+  protestDetails: jsonb("protest_details"),
+  
+  // Metadata
+  organizationId: varchar("organization_id").notNull(),
+  departmentId: varchar("department_id"),
+  isEmergency: boolean("is_emergency").default(false),
+  isCancelled: boolean("is_cancelled").default(false),
+  cancellationReason: text("cancellation_reason"),
+  tags: text("tags").array().default([]),
+  notes: text("notes"),
+  metadata: jsonb("metadata"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-// Citizen Services and Interactions
+// Citizen Services and Interactions - Enhanced with comprehensive service tracking
 export const citizenServices = pgTable("citizen_services", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  organizationId: varchar("organization_id").notNull(),
+  serviceNumber: varchar("service_number").unique(), // Auto-generated
+  
+  // Service Information
   serviceName: varchar("service_name").notNull(),
-  serviceType: varchar("service_type").notNull(), // utility, tax, permit, fine, etc.
-  citizenIdentifier: varchar("citizen_identifier"), // tax ID, account number, etc.
+  serviceType: varchar("service_type").notNull(), // utility, tax, permit, fine, license, registration
+  serviceCategory: varchar("service_category"),
+  serviceSubCategory: varchar("service_sub_category"),
+  serviceCode: varchar("service_code"),
+  
+  // Citizen Information
+  citizenIdentifier: varchar("citizen_identifier"), // tax ID, account number, driver license
   citizenName: varchar("citizen_name"),
   citizenEmail: varchar("citizen_email"),
   citizenPhone: varchar("citizen_phone"),
+  citizenAddress: text("citizen_address"),
+  citizenCity: varchar("citizen_city"),
+  citizenState: varchar("citizen_state"),
+  citizenZipCode: varchar("citizen_zip_code"),
+  
+  // Account Information
+  accountNumber: varchar("account_number"),
+  accountType: varchar("account_type"), // residential, commercial, industrial
+  customerSegment: varchar("customer_segment"),
+  
+  // Service Details
+  description: text("description"),
+  requestType: varchar("request_type"), // new, renewal, update, cancellation
+  priority: varchar("priority").default("normal"), // urgent, high, normal, low
+  channel: varchar("channel"), // online, phone, walk-in, mail, mobile
+  
+  // Financial Information
   amount: decimal("amount", { precision: 15, scale: 2 }).notNull(),
-  dueDate: timestamp("due_date"),
+  baseFee: decimal("base_fee", { precision: 15, scale: 2 }),
+  additionalFees: decimal("additional_fees", { precision: 15, scale: 2 }).default("0"),
+  lateFee: decimal("late_fee", { precision: 15, scale: 2 }).default("0"),
+  discount: decimal("discount", { precision: 15, scale: 2 }).default("0"),
+  taxAmount: decimal("tax_amount", { precision: 15, scale: 2 }).default("0"),
+  totalAmount: decimal("total_amount", { precision: 15, scale: 2 }),
+  
+  // Payment Information
   paymentStatus: paymentStatusEnum("payment_status").default("pending"),
   paymentMethod: varchar("payment_method"),
+  paymentDate: timestamp("payment_date"),
+  paymentReference: varchar("payment_reference"),
   transactionId: varchar("transaction_id"),
+  receiptNumber: varchar("receipt_number"),
+  refundAmount: decimal("refund_amount", { precision: 15, scale: 2 }),
+  refundDate: timestamp("refund_date"),
+  refundReason: text("refund_reason"),
+  
+  // Dates & Timeline
+  requestDate: timestamp("request_date"),
+  dueDate: timestamp("due_date"),
+  serviceDate: timestamp("service_date"),
+  completionDate: timestamp("completion_date"),
+  expirationDate: timestamp("expiration_date"),
+  responseDeadline: timestamp("response_deadline"),
+  
+  // Status & Processing
+  status: varchar("status").default("pending"), // pending, in_progress, approved, completed, rejected, cancelled
+  subStatus: varchar("sub_status"),
+  statusHistory: jsonb("status_history"), // Array of status changes
+  processedBy: varchar("processed_by"),
+  processedDate: timestamp("processed_date"),
+  approvedBy: varchar("approved_by"),
+  approvalDate: timestamp("approval_date"),
+  
+  // Service Specific Fields
+  // For Permits/Licenses
+  permitNumber: varchar("permit_number"),
+  permitType: varchar("permit_type"),
+  permitValidFrom: timestamp("permit_valid_from"),
+  permitValidTo: timestamp("permit_valid_to"),
+  
+  // For Utilities
+  meterNumber: varchar("meter_number"),
+  previousReading: decimal("previous_reading", { precision: 15, scale: 2 }),
+  currentReading: decimal("current_reading", { precision: 15, scale: 2 }),
+  consumption: decimal("consumption", { precision: 15, scale: 2 }),
+  billingPeriod: varchar("billing_period"),
+  
+  // For Property Tax
+  propertyId: varchar("property_id"),
+  parcelNumber: varchar("parcel_number"),
+  assessedValue: decimal("assessed_value", { precision: 15, scale: 2 }),
+  taxYear: integer("tax_year"),
+  
+  // For Fines/Violations
+  violationCode: varchar("violation_code"),
+  violationDate: timestamp("violation_date"),
+  citationNumber: varchar("citation_number"),
+  courtDate: timestamp("court_date"),
+  
+  // Documents & Attachments
+  documents: jsonb("documents"), // Array of document references
+  supportingDocuments: jsonb("supporting_documents"),
+  correspondences: jsonb("correspondences"), // Email/letter history
+  
+  // Workflow & Approval
+  workflowStatus: varchar("workflow_status"),
+  workflowSteps: jsonb("workflow_steps"),
+  currentStep: integer("current_step"),
+  pendingActions: jsonb("pending_actions"),
+  
+  // Customer Service
+  assignedAgent: varchar("assigned_agent"),
+  caseNumber: varchar("case_number"),
+  satisfactionRating: integer("satisfaction_rating"), // 1-5
+  feedback: text("feedback"),
+  complaints: jsonb("complaints"),
+  
+  // Compliance & Audit
+  requiresInspection: boolean("requires_inspection").default(false),
+  inspectionDate: timestamp("inspection_date"),
+  inspectionResult: varchar("inspection_result"),
+  complianceStatus: varchar("compliance_status"),
+  
+  // Notifications
+  notificationsSent: jsonb("notifications_sent"), // Email, SMS history
+  remindersSent: integer("reminders_sent").default(0),
+  lastReminderDate: timestamp("last_reminder_date"),
+  
+  // Metadata
+  organizationId: varchar("organization_id").notNull(),
+  departmentId: varchar("department_id"),
+  locationId: varchar("location_id"),
+  tags: text("tags").array().default([]),
   notes: text("notes"),
+  internalNotes: text("internal_notes"),
+  metadata: jsonb("metadata"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
