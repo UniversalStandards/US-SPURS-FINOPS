@@ -13,10 +13,14 @@ import {
 } from "@shared/schema";
 import { z } from "zod";
 import { registerEnhancedRoutes } from "./enhanced-routes";
+import enhancedAuthRoutes from "./routes/auth-enhanced";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
   await setupAuth(app);
+  
+  // Register enhanced auth routes (MFA, password policies, session management)
+  app.use(enhancedAuthRoutes);
   
   // Register enhanced routes for all new features
   registerEnhancedRoutes(app);
