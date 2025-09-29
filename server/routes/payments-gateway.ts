@@ -80,8 +80,8 @@ router.post('/process', async (req, res) => {
         if (wallet[0]) {
           await db.update(digitalWallets)
             .set({
-              balance: (parseFloat(wallet[0].balance) + result.amount).toString(),
-              availableBalance: (parseFloat(wallet[0].availableBalance) + result.amount).toString(),
+              balance: (parseFloat(wallet[0].balance || '0') + result.amount).toString(),
+              availableBalance: (parseFloat(wallet[0].availableBalance || '0') + result.amount).toString(),
             })
             .where(eq(digitalWallets.id, req.body.walletId));
         }
@@ -121,7 +121,7 @@ router.post('/payout', async (req, res) => {
       return res.status(404).json({ message: 'Wallet not found' });
     }
     
-    if (parseFloat(wallet[0].availableBalance) < validatedData.amount) {
+    if (parseFloat(wallet[0].availableBalance || '0') < validatedData.amount) {
       return res.status(400).json({ message: 'Insufficient balance' });
     }
     
@@ -149,8 +149,8 @@ router.post('/payout', async (req, res) => {
     // Update wallet balance
     await db.update(digitalWallets)
       .set({
-        availableBalance: (parseFloat(wallet[0].availableBalance) - validatedData.amount).toString(),
-        pendingBalance: (parseFloat(wallet[0].pendingBalance) + validatedData.amount).toString(),
+        availableBalance: (parseFloat(wallet[0].availableBalance || '0') - validatedData.amount).toString(),
+        pendingBalance: (parseFloat(wallet[0].pendingBalance || '0') + validatedData.amount).toString(),
       })
       .where(eq(digitalWallets.id, validatedData.walletId));
     
@@ -187,7 +187,7 @@ router.post('/transfer/instant', async (req, res) => {
       return res.status(404).json({ message: 'Source wallet not found' });
     }
     
-    if (parseFloat(sourceWallet[0].availableBalance) < validatedData.amount) {
+    if (parseFloat(sourceWallet[0].availableBalance || '0') < validatedData.amount) {
       return res.status(400).json({ message: 'Insufficient balance' });
     }
     
@@ -206,16 +206,16 @@ router.post('/transfer/instant', async (req, res) => {
         // Debit source
         await tx.update(digitalWallets)
           .set({
-            balance: (parseFloat(sourceWallet[0].balance) - validatedData.amount).toString(),
-            availableBalance: (parseFloat(sourceWallet[0].availableBalance) - validatedData.amount).toString(),
+            balance: (parseFloat(sourceWallet[0].balance || '0') - validatedData.amount).toString(),
+            availableBalance: (parseFloat(sourceWallet[0].availableBalance || '0') - validatedData.amount).toString(),
           })
           .where(eq(digitalWallets.id, validatedData.sourceWalletId));
         
         // Credit destination
         await tx.update(digitalWallets)
           .set({
-            balance: (parseFloat(destWallet[0].balance) + validatedData.amount).toString(),
-            availableBalance: (parseFloat(destWallet[0].availableBalance) + validatedData.amount).toString(),
+            balance: (parseFloat(destWallet[0].balance || '0') + validatedData.amount).toString(),
+            availableBalance: (parseFloat(destWallet[0].availableBalance || '0') + validatedData.amount).toString(),
           })
           .where(eq(digitalWallets.id, validatedData.destinationWalletId!));
         
@@ -291,8 +291,8 @@ router.post('/transfer/instant', async (req, res) => {
       // Update wallet balance
       await db.update(digitalWallets)
         .set({
-          balance: (parseFloat(sourceWallet[0].balance) - validatedData.amount).toString(),
-          availableBalance: (parseFloat(sourceWallet[0].availableBalance) - validatedData.amount).toString(),
+          balance: (parseFloat(sourceWallet[0].balance || '0') - validatedData.amount).toString(),
+          availableBalance: (parseFloat(sourceWallet[0].availableBalance || '0') - validatedData.amount).toString(),
         })
         .where(eq(digitalWallets.id, validatedData.sourceWalletId));
       

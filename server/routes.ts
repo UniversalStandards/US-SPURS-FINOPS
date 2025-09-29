@@ -15,6 +15,7 @@ import { z } from "zod";
 import { registerEnhancedRoutes } from "./enhanced-routes";
 import enhancedAuthRoutes from "./routes/auth-enhanced";
 import paymentGatewayRoutes from "./routes/payments-gateway";
+import approvalWorkflowRoutes from "./routes/approval-workflows";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -25,6 +26,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Register payment gateway routes
   app.use('/api/payments', paymentGatewayRoutes);
+  
+  // Register approval workflow routes
+  app.use('/api/approvals', approvalWorkflowRoutes);
   
   // Register enhanced routes for all new features
   registerEnhancedRoutes(app);
