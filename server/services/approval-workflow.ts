@@ -456,7 +456,7 @@ export class WorkflowEngine {
           .from(approvalStages)
           .where(eq(approvalStages.id, request.currentStageId));
         
-        if (stage && stage.escalationTimeHours) {
+        if (stage && stage.escalationTimeHours && request.createdAt) {
           const hoursElapsed = (Date.now() - request.createdAt.getTime()) / (1000 * 60 * 60);
           
           if (hoursElapsed >= stage.escalationTimeHours) {

@@ -2586,6 +2586,89 @@ export const insertEnhancedTransactionSchema = createInsertSchema(enhancedTransa
   updatedAt: true,
 });
 
+// Approval Workflow Enums
+export const workflowStatusEnum = pgEnum("workflow_status", ["pending", "approved", "rejected", "cancelled", "escalated"]);
+export const approvalActionEnum = pgEnum("approval_action", ["approve", "reject", "comment", "escalate", "delegate"]);
+
+// Approval Workflow Tables
+export const approvalWorkflows = pgTable("approval_workflows", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name").notNull(),
+  entityType: varchar("entity_type").notNull(), // payment, expense, budget, etc.
+  description: text("description"),
+  conditions: jsonb("conditions"), // Array of rule conditions
+  priority: integer("priority").default(1),
+  isActive: boolean("is_active").default(true),
+  organizationId: varchar("organization_id").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const approvalStages = pgTable("approval_stages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  workflowId: varchar("workflow_id").notNull(),
+  name: varchar("name").notNull(),
+  level: integer("level").notNull(), // Stage order/level
+  approvers: jsonb("approvers").notNull(), // Array of user IDs
+  requiredApprovals: integer("required_approvals").default(1),
+  allowSelfApproval: boolean("allow_self_approval").default(false),
+  autoApprove: boolean("auto_approve").default(false),
+  autoApproveConditions: jsonb("auto_approve_conditions"),
+  escalationTimeHours: integer("escalation_time_hours"),
+  escalationApprovers: jsonb("escalation_approvers"),
+  notificationTemplates: jsonb("notification_templates"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const approvalRequests = pgTable("approval_requests", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  workflowId: varchar("workflow_id").notNull(),
+  entityType: varchar("entity_type").notNull(),
+  entityId: varchar("entity_id").notNull(),
+  requesterId: varchar("requester_id").notNull(),
+  currentStageId: varchar("current_stage_id").notNull(),
+  status: workflowStatusEnum("status").default("pending"),
+  requestData: jsonb("request_data"),
+  organizationId: varchar("organization_id").notNull(),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const approvalActions = pgTable("approval_actions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  requestId: varchar("request_id").notNull(),
+  stageId: varchar("stage_id").notNull(),
+  userId: varchar("user_id").notNull(),
+  action: approvalActionEnum("action").notNull(),
+  comment: text("comment"),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Insert schemas for approval workflows
+export const insertApprovalWorkflowSchema = createInsertSchema(approvalWorkflows).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertApprovalStageSchema = createInsertSchema(approvalStages).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertApprovalRequestSchema = createInsertSchema(approvalRequests).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertApprovalActionSchema = createInsertSchema(approvalActions).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Enhanced Types
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
@@ -2665,3 +2748,13 @@ export type Contract = typeof contracts.$inferSelect;
 
 // Emergency Types
 export type EmergencyIncident = typeof emergencyIncidents.$inferSelect;
+
+// Approval Workflow Types  
+export type ApprovalWorkflow = typeof approvalWorkflows.$inferSelect;
+export type InsertApprovalWorkflow = z.infer<typeof insertApprovalWorkflowSchema>;
+export type ApprovalStage = typeof approvalStages.$inferSelect;
+export type InsertApprovalStage = z.infer<typeof insertApprovalStageSchema>;
+export type ApprovalRequest = typeof approvalRequests.$inferSelect;
+export type InsertApprovalRequest = z.infer<typeof insertApprovalRequestSchema>;
+export type ApprovalAction = typeof approvalActions.$inferSelect;
+export type InsertApprovalAction = z.infer<typeof insertApprovalActionSchema>;
